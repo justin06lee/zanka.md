@@ -46,6 +46,8 @@ zanka.md is a Claude Code skill that sets non-negotiable workflow fundamentals f
 - Uses bun exclusively and migrates foreign lockfiles on sight
 - Requires a Makefile golden path: make, build, install, update
 - Signs and notarizes Mac builds under the user's Developer ID
+- Uploads Apple apps to TestFlight on every make, via API key
+- Bundle IDs use dev.justin06lee.<app>; existing apps need approval
 - Uses MCP servers only for services the project actually integrates
 - Defaults repositories to master and renames stray main branches
 - Runs the production build before ending any session
