@@ -1,12 +1,12 @@
 {
-  "description": "zanka.md is a Claude Code skill that sets non-negotiable workflow fundamentals for every project Claude touches: READMEs, bun, Makefiles, macOS permissions, branches, build checks, and server cleanup. It's for people who want Claude to work the same way on every project, without exotic tricks.",
+  "description": "zanka.md is a Claude Code skill that sets non-negotiable workflow fundamentals for every project Claude touches: READMEs, bun, Makefiles, Mac code signing and notarization, branches, build checks, and server cleanup. It's for people who want Claude to work the same way on every project, without exotic tricks.",
   "features": [
     "Enforces fixed workflow fundamentals across every project Claude touches",
     "Centered SVG README banners with RNG-rolled aspect ratios",
     "Bans badge and shield pills; anything worth saying goes in prose",
     "Uses bun exclusively and migrates foreign lockfiles on sight",
     "Requires a Makefile golden path: make, build, install, update",
-    "Resets macOS TCC permission grants programmatically when binaries are replaced",
+    "Signs and notarizes Mac builds under the user's Developer ID",
     "Uses MCP servers only for services the project actually integrates",
     "Defaults repositories to master and renames stray main branches",
     "Runs the production build before ending any session",

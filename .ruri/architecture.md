@@ -5,7 +5,7 @@ Don't edit this file: ruri writes it. `ruri architecture` prints it with every l
 
 Read from the repo at a115bbc; folded forward from finished turns since. Where it and the code disagree, the code is right.
 
-zanka.md is a Claude Code skill that sets non-negotiable workflow fundamentals for every project Claude touches: READMEs, bun, Makefiles, macOS permissions, branches, build checks, and server cleanup. It's for people who want Claude to work the same way on every project, without exotic tricks.
+zanka.md is a Claude Code skill that sets non-negotiable workflow fundamentals for every project Claude touches: READMEs, bun, Makefiles, Mac code signing and notarization, branches, build checks, and server cleanup. It's for people who want Claude to work the same way on every project, without exotic tricks.
 
 ## The stack, top to bottom
 
@@ -45,7 +45,7 @@ zanka.md is a Claude Code skill that sets non-negotiable workflow fundamentals f
 - Bans badge and shield pills; anything worth saying goes in prose
 - Uses bun exclusively and migrates foreign lockfiles on sight
 - Requires a Makefile golden path: make, build, install, update
-- Resets macOS TCC permission grants programmatically when binaries are replaced
+- Signs and notarizes Mac builds under the user's Developer ID
 - Uses MCP servers only for services the project actually integrates
 - Defaults repositories to master and renames stray main branches
 - Runs the production build before ending any session
