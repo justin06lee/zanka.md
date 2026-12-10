@@ -1,7 +1,7 @@
 ---
 name: zanka
-version: 1.9.0
-description: 'Use at the start of ANY project work, BEFORE writing code, docs, or build tooling. Governs workflow fundamentals: every project keeps a current README led by a centered SVG banner, title, and description; bun replaces npm/pnpm/yarn/npx everywhere; every repo''s default branch is master, never main; anything beyond a one-command dev server gets a Makefile where plain `make` runs the golden path; projects with a build step end the session with the production build passing (`bun run build`); every server or watcher you start is stopped before the turn ends; packages whose shipped surface changed end with an explicit publish prompt, never autonomously; every Apple-platform app is signed as justin06lee (dev.justin06lee.* bundle ids), every macOS artifact is notarized and stapled, and every app TestFlight can carry is uploaded to TestFlight on every build; and MCP servers are used directly — auth included — for services the project uses, never probed for those it doesn''t. Triggers on new projects, README/docs work, package installs, dev-server runs, build/release/publish flows, code signing/notarization, TestFlight, and "run this migration" moments.'
+version: 1.9.1
+description: 'Use at the start of ANY project work, BEFORE writing code, docs, or build tooling. Governs workflow fundamentals: every project keeps a current README led by a centered SVG banner, title, and description; bun replaces npm/pnpm/yarn/npx everywhere; every repo''s default branch is master, never main; anything beyond a one-command dev server gets a Makefile where plain `make` runs the golden path; projects with a build step end the session with the production build passing (`bun run build`); every server or watcher you start is stopped before the turn ends; packages whose shipped surface changed end with an explicit publish prompt, never autonomously; every Apple-platform app is signed as justin06lee (dev.justin06lee.* bundle ids), every macOS artifact is notarized and stapled, and every mobile (iOS/iPadOS) app is uploaded to TestFlight on every build; and MCP servers are used directly — auth included — for services the project uses, never probed for those it doesn''t. Triggers on new projects, README/docs work, package installs, dev-server runs, build/release/publish flows, code signing/notarization, TestFlight, and "run this migration" moments.'
 ---
 
 # zanka.md
@@ -60,7 +60,7 @@ The point of the Makefile is **absorbing complexity into one word**. The user ty
 
 | Target | Contract |
 |---|---|
-| `make` | The entire golden path: build (signed + notarized for Apple-platform apps) → install → restart/launch → upload to TestFlight (Apple apps that can go there). Zero decisions, zero arguments. |
+| `make` | The entire golden path: build (signed + notarized for Apple-platform apps) → install → restart/launch → upload to TestFlight (mobile apps only). Zero decisions, zero arguments. |
 | `make build` | Produce the artifact only — for Apple-platform apps, already signed, notarized, and stapled. |
 | `make install` | Put the binary somewhere on `$PATH` (`/usr/local/bin` or `~/.local/bin` — verify the chosen dir is actually in the user's `$PATH`) so it runs globally by name from any directory, never by repo-relative path. `.app` bundles go to `/Applications`. |
 | `make update` | Full refresh of a live binary/service: **stop** everything tied to the current binary (kill processes, `launchctl bootout`/unload daemons and agents), **delete** the old binary, **build** the new one, **install** it, then **restart** everything that was stopped. |
@@ -74,7 +74,7 @@ Rules:
 
 ## 4. Signed, notarized, and on TestFlight as justin06lee
 
-Every Apple-platform app ships under the justin06lee name (the user's brand is the `justin06lee.dev` domain), signed with the user's Apple Developer account. Every macOS artifact is notarized, and every app that TestFlight can carry is on TestFlight after every build. Unsigned, ad-hoc-signed, "right-click → Open to get past Gatekeeper", or "built it but didn't upload it" builds don't exist.
+Every Apple-platform app ships under the justin06lee name (the user's brand is the `justin06lee.dev` domain), signed with the user's Apple Developer account. Desktop (macOS) apps are notarized — that's their whole distribution story, never TestFlight or the Mac App Store. Mobile apps go to TestFlight after every build. Unsigned, ad-hoc-signed, "right-click → Open to get past Gatekeeper", or "built it but didn't upload it" builds don't exist.
 
 **The brand, everywhere it can go:**
 
@@ -99,7 +99,7 @@ SIGN_ID := $(shell security find-identity -v -p codesigning | awk '/"Developer I
 
 Framework tooling gets configured to do the same instead of being worked around: Tauri via `APPLE_SIGNING_IDENTITY` + `APPLE_API_KEY`/`APPLE_API_ISSUER`/`APPLE_API_KEY_PATH`; electron-builder via `mac.notarize` + `hardenedRuntime: true`; Xcode projects via `DEVELOPMENT_TEAM`, `CODE_SIGN_STYLE = Automatic`, and an `xcodebuild -exportArchive` with `method = developer-id`.
 
-**TestFlight, every time.** Every iOS / iPadOS / watchOS / tvOS / visionOS app — and every macOS app that can ship through the Mac App Store — goes to TestFlight on every `make`, and every session that changes such an app ends with a fresh build uploaded. No asking first: TestFlight is the user's own test channel, not a public release.
+**Mobile apps: TestFlight, every time.** Every iOS / iPadOS app (and any watchOS companion bundled with it) goes to TestFlight on every `make`, and every session that changes the app ends with a fresh build uploaded. No asking first: TestFlight is the user's own test channel, not a public release.
 
 1. Signing: `DEVELOPMENT_TEAM` set, `CODE_SIGN_STYLE = Automatic`, bundle ids under `dev.justin06lee.`.
 2. Build number: the current time, `yyyymmddHHMM` (`CURRENT_PROJECT_VERSION=$(date +%Y%m%d%H%M)`), so every upload is unique and ordered without bookkeeping. The marketing version (`MARKETING_VERSION`) follows SemVer like everything else.
@@ -107,7 +107,7 @@ Framework tooling gets configured to do the same instead of being worked around:
 4. Confirm it landed — the upload finished without errors and the build appears in App Store Connect (processing can take minutes; say the build number you uploaded).
 5. If the app has no App Store Connect record yet (the API can't create one), that's the one manual step: tell the user exactly what to create (name, `dev.justin06lee.<app>` bundle id, SKU), then upload once it exists.
 
-Where TestFlight genuinely can't go, say so once and fall back to the notarized Developer ID build: macOS apps that can't be sandboxed (Accessibility, Input Monitoring, global event taps, arbitrary file access), CLI tools, and non-Apple platforms. Those still get notarized every time. Internal testing is automatic; adding *external* testers or submitting for App Store release is public — rule 9 applies there.
+Desktop apps never go to TestFlight — a Mac app (including the Mac build of a cross-platform app) is the notarized Developer ID build above and nothing else, so no sandboxing or Mac App Store signing to chase. Internal TestFlight testing is automatic; adding *external* testers or submitting for App Store release is public — rule 9 applies there.
 
 **Credentials live in the keychain, never in the repo.** If the `justin06lee` profile is missing (`xcrun notarytool history --keychain-profile justin06lee` fails), create it once — preferring the App Store Connect API key in `~/.appstoreconnect/private_keys/` (`xcrun notarytool store-credentials justin06lee --key <p8> --key-id <id> --issuer <uuid>`) — or tell the user the one command to run if it needs input only they have. No Team IDs, key ids, issuer ids, `.p8` files, or app-specific passwords get committed; Makefiles and CI read them from the environment or the keychain.
 
@@ -189,7 +189,7 @@ Run through this every time you finish work in a project:
 2. All package operations, scripts, and docs go through bun? No foreign lockfiles left?
 3. If the project outgrew a one-command dev server: Makefile present, and a bare `make` does the whole golden path?
 4. `make install` puts the binary on `$PATH` (runnable by name from anywhere)? `make update` does stop → delete → build → install → restart?
-5. For Apple-platform apps: `dev.justin06lee.*` bundle id, signed as justin06lee, (macOS) notarized + stapled with `spctl` saying `Notarized Developer ID`, and a fresh build uploaded to TestFlight wherever TestFlight can carry it? No credentials committed?
+5. For Apple-platform apps: `dev.justin06lee.*` bundle id, signed as justin06lee, (macOS) notarized + stapled with `spctl` saying `Notarized Developer ID`, and (mobile) a fresh build uploaded to TestFlight? No credentials committed?
 6. Zero user-facing action items that a connected MCP server could have executed, no server skipped for being unauthenticated — and no server touched for a service the project doesn't use?
 7. Default branch is `master`, with no stray `main` left behind?
 8. If the project has a build step: did the production build (`bun run build` / `make build`) pass *after* the final change?
