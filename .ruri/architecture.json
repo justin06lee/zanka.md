@@ -1,0 +1,71 @@
+{
+  "description": "zanka.md is a Claude Code skill that sets non-negotiable workflow fundamentals for every project Claude touches: READMEs, bun, Makefiles, Mac code signing and notarization, branches, build checks, and server cleanup. It's for people who want Claude to work the same way on every project, without exotic tricks.",
+  "features": [
+    "Enforces fixed workflow fundamentals across every project Claude touches",
+    "Centered SVG README banners with RNG-rolled aspect ratios",
+    "Bans badge and shield pills; anything worth saying goes in prose",
+    "Uses bun exclusively and migrates foreign lockfiles on sight",
+    "Requires a Makefile golden path: make, build, install, update",
+    "Signs and notarizes Mac builds under the user's Developer ID",
+    "Uses MCP servers only for services the project actually integrates",
+    "Defaults repositories to master and renames stray main branches",
+    "Runs the production build before ending any session",
+    "Stops dev servers it started and confirms their ports are freed",
+    "Flags publishing for the user; never publishes autonomously",
+    "Provides make update: stop, delete, build, install, restart"
+  ],
+  "layers": [
+    {
+      "name": "Skill",
+      "what": "Markdown skill file that Claude Code loads when /zanka is invoked or project work triggers it",
+      "slug": "skill",
+      "paths": [
+        "SKILL.md"
+      ]
+    },
+    {
+      "name": "Docs",
+      "what": "GitHub README with centered SVG banner, install steps, the fundamentals, and project lore",
+      "slug": "docs",
+      "paths": [
+        "README.md",
+        "assets/"
+      ]
+    },
+    {
+      "name": "Runtime",
+      "what": "Claude Code and the bmo package manager that installs the skill; no code of its own",
+      "slug": "runtime"
+    }
+  ],
+  "flows": [
+    {
+      "name": "Install and trigger",
+      "steps": [
+        "bmo add justin06lee/zanka.md",
+        "bmo installs the repo as the zanka skill",
+        "/zanka in Claude Code, or automatic trigger at the start of project work",
+        "SKILL.md fundamentals applied to the project"
+      ]
+    }
+  ],
+  "layout": [
+    "SKILL.md — the skill instructions Claude loads as /zanka",
+    "README.md — project overview, install steps, the fundamentals, and lore",
+    "assets/ — README banner artwork (zanka.svg)"
+  ],
+  "run": [
+    "bmo add justin06lee/zanka.md — installs the zanka skill from GitHub",
+    "bmo add . — installs the zanka skill from a local clone"
+  ],
+  "conventions": [
+    "Use bun for installs and scripts; never npm, pnpm, yarn, or npx",
+    "Default branch is master; rename stray main branches on sight",
+    "Never end a session on a broken build; run the production build first",
+    "Stop any dev server you started and confirm its port is free",
+    "Never publish a package; flag the exact publish command for the user",
+    "Keep an existing README banner unless explicitly asked for a new one",
+    "No badge or shield pills in READMEs"
+  ],
+  "builtAt": "a115bbc"
+}
