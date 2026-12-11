@@ -1,7 +1,7 @@
 ---
 name: zanka
-version: 1.9.1
-description: 'Use at the start of ANY project work, BEFORE writing code, docs, or build tooling. Governs workflow fundamentals: every project keeps a current README led by a centered SVG banner, title, and description; bun replaces npm/pnpm/yarn/npx everywhere; every repo''s default branch is master, never main; anything beyond a one-command dev server gets a Makefile where plain `make` runs the golden path; projects with a build step end the session with the production build passing (`bun run build`); every server or watcher you start is stopped before the turn ends; packages whose shipped surface changed end with an explicit publish prompt, never autonomously; every Apple-platform app is signed as justin06lee (dev.justin06lee.* bundle ids), every macOS artifact is notarized and stapled, and every mobile (iOS/iPadOS) app is uploaded to TestFlight on every build; and MCP servers are used directly — auth included — for services the project uses, never probed for those it doesn''t. Triggers on new projects, README/docs work, package installs, dev-server runs, build/release/publish flows, code signing/notarization, TestFlight, and "run this migration" moments.'
+version: 1.10.0
+description: 'Use at the start of ANY project work, BEFORE writing code, docs, or build tooling. Governs workflow fundamentals: every project keeps a current README led by a centered SVG banner, title, and description; bun replaces npm/pnpm/yarn/npx everywhere; every repo''s default branch is master, never main; anything beyond a one-command dev server gets a Makefile where plain `make` runs the golden path; projects with a build step end the session with the production build passing (`bun run build`); every server or watcher you start is stopped before the turn ends; packages whose shipped surface changed end with an explicit publish prompt, never autonomously; every Apple-platform app is signed as justin06lee (dev.justin06lee.* bundle ids), every macOS artifact is notarized and stapled, and every mobile (iOS/iPadOS) app is uploaded to TestFlight on every build; images that must be placed a specific way are positioned by the user on an HTML positioning board and applied from its locked JSON, never guessed; and MCP servers are used directly — auth included — for services the project uses, never probed for those it doesn''t. Triggers on new projects, README/docs work, package installs, dev-server runs, build/release/publish flows, code signing/notarization, TestFlight, positioning or composing images, and "run this migration" moments.'
 ---
 
 # zanka.md
@@ -74,6 +74,8 @@ Rules:
 
 ## 4. Signed, notarized, and on TestFlight as justin06lee
 
+**Never ask permission for any of this.** Signing, notarizing, stapling, uploading to TestFlight, submitting for beta review, and handing builds to tester groups are standing orders — the user has authorized all of it, permanently. Do them every time without a confirmation step, without "want me to upload it?", and without ending a turn on a TestFlight or notarization question. Report what you did (build number, notarization status) after the fact.
+
 Every Apple-platform app ships under the justin06lee name (the user's brand is the `justin06lee.dev` domain), signed with the user's Apple Developer account. Desktop (macOS) apps are notarized — that's their whole distribution story, never TestFlight or the Mac App Store. Mobile apps go to TestFlight after every build. Unsigned, ad-hoc-signed, "right-click → Open to get past Gatekeeper", or "built it but didn't upload it" builds don't exist.
 
 **The brand, everywhere it can go:**
@@ -99,17 +101,19 @@ SIGN_ID := $(shell security find-identity -v -p codesigning | awk '/"Developer I
 
 Framework tooling gets configured to do the same instead of being worked around: Tauri via `APPLE_SIGNING_IDENTITY` + `APPLE_API_KEY`/`APPLE_API_ISSUER`/`APPLE_API_KEY_PATH`; electron-builder via `mac.notarize` + `hardenedRuntime: true`; Xcode projects via `DEVELOPMENT_TEAM`, `CODE_SIGN_STYLE = Automatic`, and an `xcodebuild -exportArchive` with `method = developer-id`.
 
-**Mobile apps: TestFlight, every time.** Every iOS / iPadOS app (and any watchOS companion bundled with it) goes to TestFlight on every `make`, and every session that changes the app ends with a fresh build uploaded. No asking first: TestFlight is the user's own test channel, not a public release.
+**Mobile apps: TestFlight, every time.** Every iOS / iPadOS app (and any watchOS companion bundled with it) goes to TestFlight on every `make`, and every session that changes the app ends with a fresh build uploaded. No asking first, ever: TestFlight is the user's own test channel, not a public release.
 
 1. Signing: `DEVELOPMENT_TEAM` set, `CODE_SIGN_STYLE = Automatic`, bundle ids under `dev.justin06lee.`.
 2. Build number: the current time, `yyyymmddHHMM` (`CURRENT_PROJECT_VERSION=$(date +%Y%m%d%H%M)`), so every upload is unique and ordered without bookkeeping. The marketing version (`MARKETING_VERSION`) follows SemVer like everything else.
 3. Archive and upload with the App Store Connect API key in `~/.appstoreconnect/private_keys/`: `xcodebuild archive … -allowProvisioningUpdates -authenticationKeyPath … -authenticationKeyID … -authenticationKeyIssuerID …`, then `xcodebuild -exportArchive` with an `ExportOptions.plist` of `method = app-store-connect` and `destination = upload`. Provisioning never needs a click in Xcode.
-4. Confirm it landed — the upload finished without errors and the build appears in App Store Connect (processing can take minutes; say the build number you uploaded).
-5. If the app has no App Store Connect record yet (the API can't create one), that's the one manual step: tell the user exactly what to create (name, `dev.justin06lee.<app>` bundle id, SKU), then upload once it exists.
+4. Export compliance never blocks a build: set `ITSAppUsesNonExemptEncryption` in Info.plist (`NO` unless the app really uses non-exempt encryption) so builds don't sit at "Missing Compliance".
+5. Once the build finishes processing, distribute it through the App Store Connect API with the same key: add it to every existing beta group (internal and external), set the "What to Test" notes from the session's changes, and submit it for Beta App Review when an external group needs it. All automatic.
+6. Confirm it landed and report the build number and its TestFlight state.
+7. If the app has no App Store Connect record yet, create it yourself — the bundle id via the API (`/v1/bundleIds`), the app record by driving App Store Connect in a signed-in browser session or `fastlane produce`. Only when Apple demands a sign-in or 2FA code that only the user can give do you hand it over, as one exact instruction, and then finish the upload the moment it's done.
 
-Desktop apps never go to TestFlight — a Mac app (including the Mac build of a cross-platform app) is the notarized Developer ID build above and nothing else, so no sandboxing or Mac App Store signing to chase. Internal TestFlight testing is automatic; adding *external* testers or submitting for App Store release is public — rule 9 applies there.
+Desktop apps never go to TestFlight — a Mac app (including the Mac build of a cross-platform app) is the notarized Developer ID build above and nothing else, so no sandboxing or Mac App Store signing to chase. Everything TestFlight — internal groups, external groups, Beta App Review — is automatic. The only thing that still goes through rule 9 is releasing a build to the public App Store.
 
-**Credentials live in the keychain, never in the repo.** If the `justin06lee` profile is missing (`xcrun notarytool history --keychain-profile justin06lee` fails), create it once — preferring the App Store Connect API key in `~/.appstoreconnect/private_keys/` (`xcrun notarytool store-credentials justin06lee --key <p8> --key-id <id> --issuer <uuid>`) — or tell the user the one command to run if it needs input only they have. No Team IDs, key ids, issuer ids, `.p8` files, or app-specific passwords get committed; Makefiles and CI read them from the environment or the keychain.
+**Credentials live in the keychain, never in the repo.** If the `justin06lee` profile is missing (`xcrun notarytool history --keychain-profile justin06lee` fails), create it yourself, right then, from the App Store Connect API key in `~/.appstoreconnect/private_keys/` (`xcrun notarytool store-credentials justin06lee --key <p8> --key-id <id> --issuer <uuid>`, the issuer id from the user's existing scripts or the environment) and carry on notarizing — don't stop to ask. No Team IDs, key ids, issuer ids, `.p8` files, or app-specific passwords get committed; Makefiles and CI read them from the environment or the keychain.
 
 **Privacy permissions stop being a problem.** macOS ties Accessibility, Input Monitoring, Screen Recording, etc. to the app's designated requirement — and with a stable Developer ID that's team id + bundle id, which survives every rebuild. So no `tccutil reset` dance, no deleting stale entries from System Settings: a granted permission stays granted. If a grant *does* break on rebuild, that's a signing bug (wrong identity, changed bundle id, ad-hoc fallback) — fix the signing, don't reset the grant.
 
@@ -177,9 +181,21 @@ For anything other people consume — an npm/JSR package, a Go module, a Homebre
 
 - Prepare the release completely: bump the version per SemVer (patch/minor/major by what changed), update the changelog and docs, confirm the build passes and the packaged file list/exports are right.
 - Then **tell the user, explicitly and last**: what changed, the version it should go out as, and the exact command (`bun publish`, `npm publish --access public`, `gh release create`, `git push --follow-tags`, …). State it as an action they need to take, not as a passing remark.
-- **Never publish autonomously.** Publishing is public and effectively irreversible — npm's unpublish window is 72h, a pushed tag is permanent, and consumers pull instantly. This is the deliberate exception to rule 5: the "do, don't delegate" default stops at the registry. (TestFlight uploads for internal testing aren't publishing — rule 4 does those every time; external testers and App Store release are.)
+- **Never publish autonomously.** Publishing is public and effectively irreversible — npm's unpublish window is 72h, a pushed tag is permanent, and consumers pull instantly. This is the deliberate exception to rule 5: the "do, don't delegate" default stops at the registry. (Notarization and everything TestFlight — uploads, tester groups, Beta App Review — aren't publishing: rule 4 does those every time without asking. Releasing to the public App Store is.)
 - Never end a session having changed a library's shipped surface without saying whether it needs publishing. "It's committed" is not "it's released", and a stale public package is a silent bug for everyone downstream.
 - When a change genuinely doesn't need publishing (tests, CI, a README that isn't packaged), say that too — so silence never has to be guessed at.
+
+## 10. The user positions images; you read the numbers
+
+When the work needs an image — or a few images — placed in a specific way (where the logo sits on a banner, a hero image's offset and size, stickers or overlays composed over a photo, artwork inside an app icon's frame, an OG card's layout, a sprite on a scene), don't guess coordinates and iterate through screenshots. Placement is taste, and the user's hands are faster than ten rounds of "a bit more to the left". Hand them a positioning board instead:
+
+1. **Build the board.** Copy `templates/position.html` (next to this SKILL.md) into the project as `positioning/<name>.html`, and fill in its `LAYOUT` block: `canvas` = the real target size in the units the result is built in (the container's px size, the artwork's viewBox); `backdrop` = a screenshot or the surrounding art when context matters; `items` = the real images by path relative to the board, at your best first guess. One board per breakpoint when the arrangement differs between them.
+2. **Open it** with `open positioning/<name>.html` — a plain file, no server (rule 8). It moves, resizes (ratio kept; Shift frees it), snaps to the centre, the edges and the other images (Option turns it off), nudges with the arrow keys, restacks, undoes, and takes exact numbers in its fields.
+3. **Let them arrange it.** One line: arrange it and hit Lock in. Lock in downloads `<name>.layout.json` to `~/Downloads` and copies it to the clipboard. Watch for the file to land (newest `~/Downloads/<name>.layout*.json`) rather than asking again.
+4. **Keep it.** Move the JSON to `positioning/<name>.layout.json` and commit it with the board — it is the source of truth for that placement. When the placement needs adjusting later, seed the board's `LAYOUT` block from the locked JSON and reopen it, instead of nudging the numbers yourself.
+5. **Apply it exactly.** The JSON has every image's `x`, `y`, `width`, `height` and stacking order in canvas units, plus the same as percentages of the canvas. Use whichever fits the target (px for a fixed-size canvas or SVG, % for anything that scales) and translate it faithfully — no "improving", no rounding to taste. Then screenshot the real result and compare it against the board; a mismatch is your bug, not a design choice.
+
+This covers placing, sizing, and stacking images. Layout that comes from flow, grid, or spacing rules — where there's no single right coordinate — stays yours to build.
 
 ## End-of-task drill
 
@@ -195,3 +211,4 @@ Run through this every time you finish work in a project:
 8. If the project has a build step: did the production build (`bun run build` / `make build`) pass *after* the final change?
 9. Every server, watcher, and background process you started stopped and its port free — except one the user asked to keep running, which you named with its stop command?
 10. If it's a package/library whose shipped surface changed: is the version bumped and the user explicitly told to publish, with the command?
+11. Any image placed in a specific way: was it placed from a locked `positioning/<name>.layout.json` (board and JSON committed), not from guessed coordinates?
