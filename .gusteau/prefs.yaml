@@ -1,0 +1,9 @@
+- id: p-1ctaz6
+  says: "When an image has to be placed a specific way, give me an HTML positioning board to arrange it and lock it in; read the locked numbers instead of guessing"
+  why: placement is taste — arranging it by hand beats rounds of the model nudging coordinates
+  scope: project
+  strength: strong
+  source: manual
+  evidence:
+    - project: zanka.md
+      at: 2026-12-11

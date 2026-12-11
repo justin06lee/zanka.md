@@ -1,0 +1,446 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Positioning board</title>
+<script>
+/* ── Filled in by Claude ─────────────────────────────────────────────
+   canvas   the real target size, in the units the result is built in
+            (the container's px size, the artwork's viewBox, …)
+   backdrop optional image of what surrounds the target (a screenshot
+            of the page, the art behind it), drawn under everything
+   items    the real images, by path relative to this file, with a
+            first-guess position. Later items sit on top.
+   ─────────────────────────────────────────────────────────────────── */
+const LAYOUT = {
+  name: "example",
+  canvas: { width: 1200, height: 630, background: "#ffffff" },
+  backdrop: null,
+  items: [
+    { id: "logo", src: "../assets/logo.svg", x: 450, y: 165, width: 300, height: 300 }
+  ]
+};
+</script>
+<style>
+  :root {
+    --ink: #f5f5f7;
+    --ink-2: rgba(245, 245, 247, 0.64);
+    --accent: #0a84ff;
+    --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    font: 16px/1.5 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+    color: var(--ink);
+    background: #0b0b0c;
+    overflow: hidden;
+    user-select: none;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Stage: the canvas, scaled to fit the room left by the panel */
+  #stage { position: fixed; inset: 0 344px 0 0; display: grid; place-items: center; }
+  #holder { position: relative; }
+  #canvas { position: absolute; left: 0; top: 0; transform-origin: 0 0; overflow: hidden; box-shadow: 0 24px 80px rgba(0, 0, 0, 0.5); }
+  #backdrop { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+  .item { position: absolute; cursor: grab; }
+  .item:active { cursor: grabbing; }
+  .item img { display: block; width: 100%; height: 100%; pointer-events: none; -webkit-user-drag: none; }
+
+  /* Selection lives in an overlay at screen scale so handles stay one size */
+  #overlay { position: absolute; left: 0; top: 0; pointer-events: none; }
+  #sel {
+    position: absolute; outline: 2px solid var(--accent); outline-offset: 0;
+    opacity: 0; transition: opacity 160ms var(--ease);
+  }
+  #sel.on { opacity: 1; }
+  .handle {
+    position: absolute; width: 24px; height: 24px; margin: -12px 0 0 -12px;
+    pointer-events: auto; display: grid; place-items: center;
+  }
+  .handle::after {
+    content: ""; width: 12px; height: 12px; border-radius: 50%;
+    background: #fff; box-shadow: 0 0 0 2px var(--accent), 0 2px 8px rgba(0, 0, 0, 0.4);
+  }
+  .handle[data-c="nw"] { left: 0; top: 0; cursor: nwse-resize; }
+  .handle[data-c="ne"] { left: 100%; top: 0; cursor: nesw-resize; }
+  .handle[data-c="sw"] { left: 0; top: 100%; cursor: nesw-resize; }
+  .handle[data-c="se"] { left: 100%; top: 100%; cursor: nwse-resize; }
+  .guide { position: absolute; background: #ff375f; pointer-events: none; }
+  .guide.v { width: 1px; top: 0; bottom: 0; }
+  .guide.h { height: 1px; left: 0; right: 0; }
+
+  /* Panel: full-height floating glass sidebar */
+  #panel {
+    position: fixed; top: 12px; right: 12px; bottom: 12px; width: 320px;
+    display: flex; flex-direction: column; gap: 24px; padding: 20px;
+    border-radius: 24px;
+    background: rgba(40, 40, 46, 0.55);
+    -webkit-backdrop-filter: blur(40px) saturate(180%); backdrop-filter: blur(40px) saturate(180%);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 16px 48px rgba(0, 0, 0, 0.4);
+  }
+  h1 { margin: 0; font-size: 20px; font-weight: 600; line-height: 1.4; }
+  .meta { margin: 4px 0 0; color: var(--ink-2); }
+  .label { margin: 0 0 8px; color: var(--ink-2); }
+
+  #layers { display: flex; flex-direction: column; gap: 4px; }
+  .layer {
+    display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px;
+    border-radius: 12px; cursor: pointer; transition: background 160ms var(--ease);
+  }
+  .layer:hover { background: rgba(255, 255, 255, 0.06); }
+  .layer.on { background: rgba(10, 132, 255, 0.24); }
+  .layer img { width: 28px; height: 28px; object-fit: contain; }
+  .layer span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  #fields { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; transition: opacity 160ms var(--ease); }
+  #fields.off { opacity: 0.32; pointer-events: none; }
+  .field {
+    display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px;
+    border-radius: 12px; background: rgba(0, 0, 0, 0.24);
+  }
+  .field b { color: var(--ink-2); font-weight: 500; width: 16px; }
+  .field input {
+    width: 100%; min-width: 0; border: 0; outline: 0; background: transparent;
+    color: var(--ink); font: inherit; font-variant-numeric: tabular-nums;
+  }
+  .row { display: flex; gap: 8px; }
+  button {
+    flex: 1; min-height: 44px; border: 0; border-radius: 12px; padding: 0 16px;
+    font: inherit; color: var(--ink); background: rgba(255, 255, 255, 0.1); cursor: pointer;
+    transition: background 160ms var(--ease), transform 120ms var(--ease);
+  }
+  button:hover { background: rgba(255, 255, 255, 0.16); }
+  button:active { transform: scale(0.98); }
+  .spacer { flex: 1; }
+  #lock { background: var(--accent); font-weight: 600; }
+  #lock:hover { background: #2a94ff; }
+  #lock.done { background: rgba(48, 209, 88, 0.24); }
+  #status { min-height: 24px; margin: 0; color: var(--ink-2); text-align: center; transition: opacity 240ms var(--ease); }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="holder">
+    <div id="canvas"></div>
+    <div id="overlay">
+      <div id="sel">
+        <div class="handle" data-c="nw"></div><div class="handle" data-c="ne"></div>
+        <div class="handle" data-c="sw"></div><div class="handle" data-c="se"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<aside id="panel">
+  <div>
+    <h1 id="title"></h1>
+    <p class="meta" id="size"></p>
+  </div>
+  <div>
+    <p class="label">Layers</p>
+    <div id="layers"></div>
+  </div>
+  <div>
+    <p class="label">Position</p>
+    <div id="fields" class="off">
+      <label class="field"><b>X</b><input data-k="x" inputmode="decimal"></label>
+      <label class="field"><b>Y</b><input data-k="y" inputmode="decimal"></label>
+      <label class="field"><b>W</b><input data-k="width" inputmode="decimal"></label>
+      <label class="field"><b>H</b><input data-k="height" inputmode="decimal"></label>
+    </div>
+  </div>
+  <div class="row">
+    <button id="back" title="Send backward">Backward</button>
+    <button id="fwd" title="Bring forward">Forward</button>
+  </div>
+  <div class="spacer"></div>
+  <p id="status">Drag to move · corners resize · ⇧ frees the ratio · ⌥ turns off snapping</p>
+  <button id="lock">Lock in</button>
+</aside>
+
+<script>
+(() => {
+  const W = LAYOUT.canvas.width, H = LAYOUT.canvas.height;
+  const KEY = "position:" + LAYOUT.name + ":" + JSON.stringify(LAYOUT).length;
+  const $ = (s) => document.querySelector(s);
+  const canvas = $("#canvas"), holder = $("#holder"), overlay = $("#overlay"), sel = $("#sel");
+
+  let items = JSON.parse(localStorage.getItem(KEY) || "null") ||
+    LAYOUT.items.map((it, i) => ({ ...it, z: it.z ?? i }));
+  let current = null, scale = 1, locked = false;
+  const undo = [], redo = [];
+
+  $("#title").textContent = LAYOUT.name;
+  $("#size").textContent = W + " × " + H;
+  canvas.style.width = W + "px";
+  canvas.style.height = H + "px";
+  canvas.style.background = LAYOUT.canvas.background || "transparent";
+  if (LAYOUT.backdrop) {
+    const b = document.createElement("img");
+    b.id = "backdrop"; b.src = LAYOUT.backdrop; canvas.appendChild(b);
+  }
+
+  // ── rendering ──────────────────────────────────────────────────────
+  const els = new Map();
+  for (const it of items) {
+    const el = document.createElement("div");
+    el.className = "item";
+    el.innerHTML = '<img alt="">';
+    el.firstChild.src = it.src;
+    el.addEventListener("pointerdown", (e) => startMove(e, it));
+    canvas.appendChild(el);
+    els.set(it.id, el);
+  }
+
+  function fit() {
+    const stage = $("#stage").getBoundingClientRect();
+    scale = Math.min((stage.width - 96) / W, (stage.height - 96) / H, 4);
+    holder.style.width = W * scale + "px";
+    holder.style.height = H * scale + "px";
+    canvas.style.transform = "scale(" + scale + ")";
+    overlay.style.width = W * scale + "px";
+    overlay.style.height = H * scale + "px";
+    render();
+  }
+
+  function render() {
+    for (const it of items) {
+      const el = els.get(it.id);
+      el.style.left = it.x + "px"; el.style.top = it.y + "px";
+      el.style.width = it.width + "px"; el.style.height = it.height + "px";
+      el.style.zIndex = it.z + 1;
+    }
+    sel.classList.toggle("on", !!current);
+    if (current) {
+      sel.style.left = current.x * scale + "px"; sel.style.top = current.y * scale + "px";
+      sel.style.width = current.width * scale + "px"; sel.style.height = current.height * scale + "px";
+    }
+    renderLayers(); renderFields();
+  }
+
+  function renderLayers() {
+    const list = $("#layers");
+    const sorted = [...items].sort((a, b) => b.z - a.z);
+    list.innerHTML = "";
+    for (const it of sorted) {
+      const row = document.createElement("div");
+      row.className = "layer" + (it === current ? " on" : "");
+      row.innerHTML = '<img alt=""><span></span>';
+      row.querySelector("img").src = it.src;
+      row.querySelector("span").textContent = it.id;
+      row.onclick = () => { current = it; render(); };
+      list.appendChild(row);
+    }
+  }
+
+  function renderFields() {
+    $("#fields").classList.toggle("off", !current);
+    for (const input of document.querySelectorAll("#fields input")) {
+      if (document.activeElement === input) continue;
+      input.value = current ? round(current[input.dataset.k]) : "";
+    }
+  }
+
+  const round = (n) => Math.round(n * 100) / 100;
+
+  // ── history ────────────────────────────────────────────────────────
+  const snapshot = () => JSON.stringify(items.map(({ id, x, y, width, height, z }) => ({ id, x, y, width, height, z })));
+  function restore(s) {
+    const byId = Object.fromEntries(JSON.parse(s).map((o) => [o.id, o]));
+    for (const it of items) Object.assign(it, byId[it.id]);
+  }
+  function commit(before) {
+    if (before === snapshot()) return;
+    undo.push(before); redo.length = 0;
+    changed();
+  }
+  function changed() {
+    localStorage.setItem(KEY, JSON.stringify(items));
+    if (locked) {
+      locked = false;
+      $("#lock").classList.remove("done");
+      $("#lock").textContent = "Lock in";
+      status("Changed since the last lock");
+    }
+    render();
+  }
+
+  // ── snapping ───────────────────────────────────────────────────────
+  function snapTargets(moving) {
+    const xs = [0, W / 2, W], ys = [0, H / 2, H];
+    for (const o of items) {
+      if (o === moving) continue;
+      xs.push(o.x, o.x + o.width / 2, o.x + o.width);
+      ys.push(o.y, o.y + o.height / 2, o.y + o.height);
+    }
+    return { xs, ys };
+  }
+  function nearest(points, targets) {
+    const reach = 6 / scale;
+    let best = null;
+    for (const p of points) for (const t of targets) {
+      const d = t - p;
+      if (Math.abs(d) <= reach && (!best || Math.abs(d) < Math.abs(best.d))) best = { d, at: t };
+    }
+    return best;
+  }
+  function showGuides(gx, gy) {
+    overlay.querySelectorAll(".guide").forEach((g) => g.remove());
+    if (gx) { const g = document.createElement("div"); g.className = "guide v"; g.style.left = gx.at * scale + "px"; overlay.appendChild(g); }
+    if (gy) { const g = document.createElement("div"); g.className = "guide h"; g.style.top = gy.at * scale + "px"; overlay.appendChild(g); }
+  }
+
+  // ── move ───────────────────────────────────────────────────────────
+  function startMove(e, it) {
+    e.preventDefault();
+    current = it; render();
+    const before = snapshot();
+    const sx = e.clientX, sy = e.clientY, ox = it.x, oy = it.y;
+    const { xs, ys } = snapTargets(it);
+    const move = (ev) => {
+      let x = ox + (ev.clientX - sx) / scale, y = oy + (ev.clientY - sy) / scale;
+      let gx = null, gy = null;
+      if (!ev.altKey) {
+        gx = nearest([x, x + it.width / 2, x + it.width], xs);
+        gy = nearest([y, y + it.height / 2, y + it.height], ys);
+        if (gx) x += gx.d;
+        if (gy) y += gy.d;
+      }
+      it.x = round(x); it.y = round(y);
+      showGuides(gx, gy); render();
+    };
+    const up = () => {
+      removeEventListener("pointermove", move); removeEventListener("pointerup", up);
+      showGuides(null, null); commit(before);
+    };
+    addEventListener("pointermove", move); addEventListener("pointerup", up);
+  }
+
+  // ── resize ─────────────────────────────────────────────────────────
+  for (const h of document.querySelectorAll(".handle")) {
+    h.addEventListener("pointerdown", (e) => {
+      e.preventDefault(); e.stopPropagation();
+      const it = current; if (!it) return;
+      const before = snapshot();
+      const c = h.dataset.c, ratio = it.width / it.height;
+      const o = { x: it.x, y: it.y, w: it.width, h: it.height };
+      const ax = c.includes("w") ? o.x + o.w : o.x;   // the fixed corner
+      const ay = c.includes("n") ? o.y + o.h : o.y;
+      const { xs, ys } = snapTargets(it);
+      const move = (ev) => {
+        const r = canvas.getBoundingClientRect();
+        let px = (ev.clientX - r.left) / scale, py = (ev.clientY - r.top) / scale;
+        let gx = null, gy = null;
+        if (!ev.altKey) {
+          gx = nearest([px], xs); gy = nearest([py], ys);
+          if (gx) px += gx.d;
+          if (gy) py += gy.d;
+        }
+        let w = Math.max(4, Math.abs(px - ax)), hh = Math.max(4, Math.abs(py - ay));
+        if (!ev.shiftKey) {
+          if (w / hh > ratio) hh = w / ratio; else w = hh * ratio;
+          gx = gy = null;
+        }
+        it.width = round(w); it.height = round(hh);
+        it.x = round(c.includes("w") ? ax - w : ax);
+        it.y = round(c.includes("n") ? ay - hh : ay);
+        showGuides(gx, gy); render();
+      };
+      const up = () => {
+        removeEventListener("pointermove", move); removeEventListener("pointerup", up);
+        showGuides(null, null); commit(before);
+      };
+      addEventListener("pointermove", move); addEventListener("pointerup", up);
+    });
+  }
+
+  // ── fields, stacking, keys ─────────────────────────────────────────
+  for (const input of document.querySelectorAll("#fields input")) {
+    input.addEventListener("change", () => {
+      const v = parseFloat(input.value);
+      if (!current || Number.isNaN(v)) return render();
+      const before = snapshot();
+      const k = input.dataset.k;
+      current[k] = round(k === "width" || k === "height" ? Math.max(1, v) : v);
+      commit(before);
+    });
+    input.addEventListener("keydown", (e) => { if (e.key === "Enter") input.blur(); });
+  }
+
+  function restack(dir) {
+    if (!current) return;
+    const before = snapshot();
+    const order = [...items].sort((a, b) => a.z - b.z);
+    const i = order.indexOf(current), j = i + dir;
+    if (j < 0 || j >= order.length) return;
+    [order[i], order[j]] = [order[j], order[i]];
+    order.forEach((it, n) => (it.z = n));
+    commit(before);
+  }
+  $("#fwd").onclick = () => restack(1);
+  $("#back").onclick = () => restack(-1);
+
+  $("#stage").addEventListener("pointerdown", (e) => {
+    if (e.target === e.currentTarget || e.target.id === "backdrop" || e.target === canvas) { current = null; render(); }
+  });
+
+  addEventListener("keydown", (e) => {
+    if (e.target.tagName === "INPUT") return;
+    const mod = e.metaKey || e.ctrlKey;
+    if (mod && e.key.toLowerCase() === "z") {
+      e.preventDefault();
+      const [from, to] = e.shiftKey ? [redo, undo] : [undo, redo];
+      if (!from.length) return;
+      to.push(snapshot()); restore(from.pop()); changed();
+      return;
+    }
+    if (!current) return;
+    const step = e.shiftKey ? 10 : 1;
+    const d = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
+    if (d) {
+      e.preventDefault();
+      const before = snapshot();
+      current.x = round(current.x + d[0]); current.y = round(current.y + d[1]);
+      commit(before);
+    }
+    if (e.key === "Escape") { current = null; render(); }
+  });
+
+  // ── lock in ────────────────────────────────────────────────────────
+  function status(text) { $("#status").textContent = text; }
+
+  $("#lock").onclick = async () => {
+    const pct = (n, of) => Math.round((n / of) * 10000) / 100;
+    const out = {
+      name: LAYOUT.name,
+      lockedAt: new Date().toISOString(),
+      canvas: { width: W, height: H },
+      items: [...items].sort((a, b) => a.z - b.z).map((it) => ({
+        id: it.id, src: it.src,
+        x: it.x, y: it.y, width: it.width, height: it.height, z: it.z,
+        percent: { left: pct(it.x, W), top: pct(it.y, H), width: pct(it.width, W), height: pct(it.height, H) }
+      }))
+    };
+    const json = JSON.stringify(out, null, 2) + "\n";
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([json], { type: "application/json" }));
+    a.download = LAYOUT.name + ".layout.json";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    try { await navigator.clipboard.writeText(json); } catch {}
+    locked = true;
+    $("#lock").classList.add("done");
+    $("#lock").textContent = "Locked in";
+    status("Saved as " + LAYOUT.name + ".layout.json — tell Claude it's locked");
+  };
+
+  addEventListener("resize", fit);
+  fit();
+})();
+</script>
+</body>
+</html>

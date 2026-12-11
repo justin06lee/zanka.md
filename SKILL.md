@@ -1,7 +1,7 @@
 ---
 name: zanka
 version: 1.10.0
-description: 'Use at the start of ANY project work, BEFORE writing code, docs, or build tooling. Governs workflow fundamentals: every project keeps a current README led by a centered SVG banner, title, and description; bun replaces npm/pnpm/yarn/npx everywhere; every repo''s default branch is master, never main; anything beyond a one-command dev server gets a Makefile where plain `make` runs the golden path; projects with a build step end the session with the production build passing (`bun run build`); every server or watcher you start is stopped before the turn ends; packages whose shipped surface changed end with an explicit publish prompt, never autonomously; every Apple-platform app is signed as justin06lee (dev.justin06lee.* bundle ids), every macOS artifact is notarized and stapled, and every mobile (iOS/iPadOS) app is uploaded to TestFlight on every build; and MCP servers are used directly — auth included — for services the project uses, never probed for those it doesn''t. Triggers on new projects, README/docs work, package installs, dev-server runs, build/release/publish flows, code signing/notarization, TestFlight, and "run this migration" moments.'
+description: 'Use at the start of ANY project work, BEFORE writing code, docs, or build tooling. Governs workflow fundamentals: every project keeps a current README led by a centered SVG banner, title, and description; bun replaces npm/pnpm/yarn/npx everywhere; every repo''s default branch is master, never main; anything beyond a one-command dev server gets a Makefile where plain `make` runs the golden path; projects with a build step end the session with the production build passing (`bun run build`); every server or watcher you start is stopped before the turn ends; packages whose shipped surface changed end with an explicit publish prompt, never autonomously; every Apple-platform app is signed as justin06lee (dev.justin06lee.* bundle ids), every macOS artifact is notarized and stapled, and every mobile (iOS/iPadOS) app is uploaded to TestFlight on every build; images that must be placed a specific way are positioned by the user on an HTML positioning board and applied from its locked JSON, never guessed; and MCP servers are used directly — auth included — for services the project uses, never probed for those it doesn''t. Triggers on new projects, README/docs work, package installs, dev-server runs, build/release/publish flows, code signing/notarization, TestFlight, positioning or composing images, and "run this migration" moments.'
 ---
 
 # zanka.md
@@ -185,6 +185,18 @@ For anything other people consume — an npm/JSR package, a Go module, a Homebre
 - Never end a session having changed a library's shipped surface without saying whether it needs publishing. "It's committed" is not "it's released", and a stale public package is a silent bug for everyone downstream.
 - When a change genuinely doesn't need publishing (tests, CI, a README that isn't packaged), say that too — so silence never has to be guessed at.
 
+## 10. The user positions images; you read the numbers
+
+When the work needs an image — or a few images — placed in a specific way (where the logo sits on a banner, a hero image's offset and size, stickers or overlays composed over a photo, artwork inside an app icon's frame, an OG card's layout, a sprite on a scene), don't guess coordinates and iterate through screenshots. Placement is taste, and the user's hands are faster than ten rounds of "a bit more to the left". Hand them a positioning board instead:
+
+1. **Build the board.** Copy `templates/position.html` (next to this SKILL.md) into the project as `positioning/<name>.html`, and fill in its `LAYOUT` block: `canvas` = the real target size in the units the result is built in (the container's px size, the artwork's viewBox); `backdrop` = a screenshot or the surrounding art when context matters; `items` = the real images by path relative to the board, at your best first guess. One board per breakpoint when the arrangement differs between them.
+2. **Open it** with `open positioning/<name>.html` — a plain file, no server (rule 8). It moves, resizes (ratio kept; Shift frees it), snaps to the centre, the edges and the other images (Option turns it off), nudges with the arrow keys, restacks, undoes, and takes exact numbers in its fields.
+3. **Let them arrange it.** One line: arrange it and hit Lock in. Lock in downloads `<name>.layout.json` to `~/Downloads` and copies it to the clipboard. Watch for the file to land (newest `~/Downloads/<name>.layout*.json`) rather than asking again.
+4. **Keep it.** Move the JSON to `positioning/<name>.layout.json` and commit it with the board — it is the source of truth for that placement. When the placement needs adjusting later, seed the board's `LAYOUT` block from the locked JSON and reopen it, instead of nudging the numbers yourself.
+5. **Apply it exactly.** The JSON has every image's `x`, `y`, `width`, `height` and stacking order in canvas units, plus the same as percentages of the canvas. Use whichever fits the target (px for a fixed-size canvas or SVG, % for anything that scales) and translate it faithfully — no "improving", no rounding to taste. Then screenshot the real result and compare it against the board; a mismatch is your bug, not a design choice.
+
+This covers placing, sizing, and stacking images. Layout that comes from flow, grid, or spacing rules — where there's no single right coordinate — stays yours to build.
+
 ## End-of-task drill
 
 Run through this every time you finish work in a project:
@@ -199,3 +211,4 @@ Run through this every time you finish work in a project:
 8. If the project has a build step: did the production build (`bun run build` / `make build`) pass *after* the final change?
 9. Every server, watcher, and background process you started stopped and its port free — except one the user asked to keep running, which you named with its stop command?
 10. If it's a package/library whose shipped surface changed: is the version bumped and the user explicitly told to publish, with the command?
+11. Any image placed in a specific way: was it placed from a locked `positioning/<name>.layout.json` (board and JSON committed), not from guessed coordinates?
