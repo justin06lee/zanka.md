@@ -1,3 +1,7 @@
 # Repo-presentation files — not needed in the installed skill
 /assets
 /README.md
+
+# Project tooling — the skill itself is SKILL.md and templates/
+/.ruri
+/.gusteau
